@@ -1,0 +1,31 @@
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdtemp,rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { once } from 'node:events';
+const dir=await mkdtemp(join(tmpdir(),'nexa-browser-'));
+const merchant='browser-test-only-merchant-token-32';
+const server=spawn(process.execPath,['src/server.mjs'],{env:{...process.env,HOST:'127.0.0.1',PORT:'0',PAYMENT_MODE:'demo',DB_PATH:join(dir,'browser.sqlite'),MERCHANT_TOKEN:merchant},stdio:['ignore','pipe','inherit']});
+let browser;
+try{
+ const origin=await new Promise((resolve,reject)=>{let out='';const timer=setTimeout(()=>reject(Error('server timeout')),10000);server.stdout.on('data',c=>{out+=c;const m=out.match(/http:\/\/127\.0\.0\.1:\d+/);if(m){clearTimeout(timer);resolve(m[0])}});server.once('exit',code=>{clearTimeout(timer);reject(Error('server exited '+code))})});
+ browser=await chromium.launch({headless:true});
+ const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,acceptDownloads:true});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(origin);await page.getByRole('heading',{name:'Reserva. Paga. Recoge.'}).waitFor();
+ await page.getByRole('searchbox').fill('inexistente');await page.getByText('No encontramos productos').waitFor();await page.getByRole('searchbox').fill('conchas');
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await page.getByLabel('Cantidad').fill('2');await page.getByRole('button',{name:'Reservar con CoDi'}).click();
+ await page.getByRole('heading',{name:'Paga con CoDi'}).waitFor();await page.getByRole('button',{name:'Simular confirmación'}).click();await page.getByRole('heading',{name:'Reserva confirmada'}).waitFor();
+ const pin=await page.locator('.notice strong').textContent();assert.match(pin,/^\d{6}$/);
+ await page.reload();await page.getByRole('heading',{name:'Mis pedidos'}).waitFor();await page.getByRole('button',{name:/Pedido [a-f0-9]/}).click();await page.getByRole('heading',{name:'Reserva confirmada'}).waitFor();
+ await page.getByRole('button',{name:'Negocio'}).click();await page.getByLabel('Token de comercio').fill(merchant);await page.getByRole('button',{name:'Entrar'}).click();await page.getByRole('heading',{name:'Tu negocio en control'}).waitFor();
+ await page.getByLabel('Código de recogida').fill(pin);await page.getByRole('button',{name:'Validar entrega'}).click();await page.getByText(/Entregado/).waitFor();
+ await page.getByLabel('Producción real').fill('10');await page.getByLabel('Ventas sin reserva').fill('4');await page.getByLabel('Merma real (piezas)').fill('2');await page.getByRole('button',{name:'Registrar cierre definitivo'}).click();await page.getByText('Producción registrada: 10').waitFor();
+ const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:'Descargar reporte CSV'}).click();assert.equal((await downloaded).suggestedFilename(),'nexa-impact.csv');
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await page.setViewportSize({width:1440,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ assert.deepEqual(errors,[]);console.log('NEXA browser smoke PASS (mobile, desktop, checkout, reload, delivery, closure, CSV)');
+}finally{await browser?.close();if(server.exitCode===null&&server.signalCode===null){const done=once(server,'exit');server.kill();await done}await rm(dir,{recursive:true,force:true})}
