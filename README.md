@@ -26,3 +26,6 @@ Documentación de referencia: https://docs.pey.mx/ y https://portal.pey.mx/. Nun
 
 ## Evidencia e inteligencia comercial
 Cierra un lote desde Negocio después de resolver reservas y entregar pedidos pagados. Registra producción real, ventas sin reserva y merma real; los pedidos entregados se suman a las ventas. El cierre es definitivo, impide nuevas reservas y conserva observaciones. La recomendación para nuevos lotes del mismo nombre utiliza hasta siete observaciones de ventas sin reserva, o la heurística inicial si no existe historial. La comparación con producción habitual declarada es descriptiva, no causal. El modo demo solo genera evidencia simulada; registrar evidencia de un piloto real por separado.
+
+## PWA y eventos de pago tempranos
+Manifest, icono SVG y service worker network-only con pantalla sin conexión. La instalación depende de navegador/HTTPS y aún debe verificarse en Android e iOS; no se cachean respuestas de API. Si un webhook Pey válido llega antes de asociar el QR, se conserva únicamente su referencia de pedido, QR y fecha, y se concilia atómicamente cuando coinciden pedido y QR. No se recuperan automáticamente cobros de creación incierta sin QR conocido. Los cobros reales siguen bloqueados. Contrato de webhook: https://docs.pey.mx/docs/webhooks/codi/qr/ .

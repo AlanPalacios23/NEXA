@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "NEXA — Conecta. Cobra. Crece.",
+  "short_name": "NEXA",
+  "lang": "es-MX",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f6fb",
+  "theme_color": "#171429",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
