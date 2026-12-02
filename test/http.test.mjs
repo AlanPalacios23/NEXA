@@ -29,4 +29,4 @@ test('flujo HTTP demo: reserva, pago, demanda, entrega y autorización', {timeou
   assert.equal((await req('/api/business/deliver','POST',{id,code:paid.data.code},merchant)).status,200);
   assert.equal((await req('/api/orders/'+id,'GET',null,token)).data.status,'delivered');
 });
-test('modo Pey bloqueado antes de iniciar', {timeout:5000}, async()=>{const child=spawn(process.execPath,['src/server.mjs'],{env:{...process.env,PAYMENT_MODE:'pey'},stdio:['ignore','ignore','pipe']});let err='';child.stderr.on('data',c=>err+=c);const [code]=await once(child,'exit');assert.notEqual(code,0);assert.match(err,/Cobros reales bloqueados/)});
+test('modo Pey bloqueado antes de iniciar', {timeout:5000}, async()=>{const child=spawn(process.execPath,['src/server.mjs'],{env:{PATH:process.env.PATH,PAYMENT_MODE:'pey',MERCHANT_TOKEN:'test-only-token-32-characters-long'},stdio:['ignore','ignore','pipe']});let err='';child.stderr.on('data',c=>err+=c);const [code]=await once(child,'exit');assert.notEqual(code,0);assert.match(err,/Cobros reales bloqueados/)});
