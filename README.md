@@ -53,3 +53,6 @@ El cliente conserva una clave aleatoria de 256 bits por intento en sessionStorag
 
 ## Cancelación segura y visualización del QR
 Los clientes pueden cancelar una reserva demo sin pago confirmado utilizando su token de pedido. La operación libera capacidad y es idempotente; pedidos pagados o entregados no se cancelan. No se permite cancelar cobros Pey desde el cliente ni liberar su capacidad sin conciliación. El servidor deja de entregar imágenes QR tras el vencimiento o la confirmación, y la interfaz las oculta cuando se pierde la conexión. No equivale a revocar el QR bancario.
+
+## Pulido UX
+Total de compra visible antes de reservar (estimación visual; el servidor calcula el importe definitivo), recorrido de tres pasos, código de recogida destacado y accesos directos a secciones del panel comercial. Si falla una consulta del estado de pago se oculta el QR y se exige recuperar la conexión; al vencer se oculta localmente aunque el servidor no responda. Prueba Chromium comprueba total y navegación.
