@@ -14,6 +14,10 @@ test('flujo HTTP demo: reserva, pago, demanda, entrega y autorización', {timeou
   const origin=await new Promise((resolve,reject)=>{let output='';const timer=setTimeout(()=>reject(Error('Server startup timeout')),5000);child.stdout.on('data',c=>{output+=c;const match=output.match(/http:\/\/127\.0\.0\.1:(\d+)/);if(match){clearTimeout(timer);resolve(match[0])}});child.on('error',e=>{clearTimeout(timer);reject(e)});child.on('exit',code=>{clearTimeout(timer);reject(Error('Server exited '+code))})});
   async function req(path,method='GET',body,token){const r=await fetch(origin+path,{method,headers:{...(body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})});return {status:r.status,data:await r.json()}}
   const health=await req('/api/health');assert.equal(health.data.realPaymentsEnabled,false);
+  const page=await fetch(origin+'/');assert.equal(page.status,200);assert.match(page.headers.get('content-security-policy'),/script-src 'self'/);assert.match(await page.text(),/src="\/app.js"/);
+  const script=await fetch(origin+'/app.js');assert.equal(script.status,200);assert.match(script.headers.get('content-type'),/javascript/);assert.match(await script.text(),/async function showOrder/);
+  const manifest=await fetch(origin+'/manifest.webmanifest');assert.equal(manifest.status,200);assert.equal((await manifest.json()).display,'standalone');
+  const sw=await fetch(origin+'/sw.js');assert.equal(sw.status,200);assert.equal(sw.headers.get('cache-control'),'no-store');
   assert.equal((await req('/api/business')).status,401);
   assert.equal((await req('/api/business','GET',null,'local-demo-only')).status,401);
   const lots=(await req('/api/lots')).data;

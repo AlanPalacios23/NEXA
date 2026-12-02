@@ -41,3 +41,6 @@ El código permite un único intento de reserva por base de datos piloto, de exa
 
 ## Mejoras de experiencia y navegador
 JavaScript separado en public/app.js, CSP sin scripts inline, estados de pedido en español y actualización automática del pedido cada cinco segundos mientras está visible. La interfaz oculta el QR después del vencimiento local sin declarar cancelado un cobro Pey; la confirmación sigue siendo del servidor. Navegación protegida contra respuestas fuera de orden. Pruebas visuales físicas aún pendientes.
+
+## Separación persistente de modos
+La base SQLite recibe una identidad permanente demo/pey al abrirse. Una instancia no puede abrir una base marcada para otro modo ni una base previa con pedidos/transacciones incompatibles. La migración es aditiva; respaldar antes de actualizar. CI verifica sintaxis de JavaScript público y entrega de los recursos PWA por HTTP.
