@@ -1,18 +1,40 @@
-# Publicar NEXA demo con PM2 y HTTPS
+# Publicar la demo de NEXA en Kali con PM2
 
-Requisitos: Node.js 22.13+, PM2, un directorio dedicado al checkout, puerto local 18300 libre, y acceso autorizado al proxy. No usar este procedimiento para el piloto bancario.
+Usa tu usuario normal, sin `sudo`, y Node.js 22.13+, npm, Git, PM2, Bash y flock. El instalador usa únicamente `~/nexa-hackaton`: versiones en `releases/`, configuración y SQLite en `shared/` y un PM2 privado en `pm2/`. No modifica otras apps, reglas de red ni Cloudflare. Si ocupaste el puerto 18300 o ya tienes una instalación manual, no migres ni detengas nada automáticamente: resuelve el conflicto primero.
 
-1. Revisar y aprobar el SHA exacto del PR; hacer checkout de ese SHA en el directorio dedicado. No tocar otros proyectos.
-2. Crear .env local con permisos 600, PAYMENT_MODE=demo, PUBLIC_DEMO=1, HOST=127.0.0.1, PORT=18300 y MERCHANT_TOKEN aleatorio de al menos 32 caracteres. Configurar `JURY_SANDBOX=1` para que cualquier visitante pueda ejecutar un ensayo separado. No incluir variables PEY_. No publicar secretos.
-3. Ejecutar npm test y npm run preflight:demo. Si ya existe data/demo.sqlite, ejecutar npm run backup:demo y conservar el respaldo privado, cifrado y separado del servidor cuando sea posible.
-4. Verificar que 18300 está libre o corresponde exclusivamente a NEXA. Iniciar con pm2 start ecosystem.config.cjs; para actualizar una instancia propia usar pm2 restart nexa-hackaton --update-env. No detener otros procesos.
-5. Ejecutar `npm run verify:demo -- --jury` (omite `--jury` si no activaste el ensayo): verifica que la versión activa sea la del checkout, que la base esté lista, que los cobros reales estén desactivados y que se sirvan los recursos PWA. Validar flujo completo con una reserva simulada.
-6. Configurar un hostname HTTPS dedicado hacia 127.0.0.1:18300. Aplicar límites de tráfico y proteger el acceso si se comparte con un jurado. No exponer el puerto directamente. Desde otra red, repetir `npm run verify:demo -- https://TU-HOST --jury` (si el proxy requiere autenticación, verificar tras iniciar sesión en el navegador). Recorrer la demo e instalarla en Safari/iOS y Chrome/Android físicos. En cada uno: comprobar nombre e icono, apertura independiente, aviso sin conexión y recuperación sin repetir la reserva.
-7. Guardar el SHA probado y la configuración de proxy. Solo después ejecutar pm2 save si corresponde.
+## Preparar y aplicar
+
+1. Copia el SHA completo de la candidata cuyo CI esté en verde. Clona una copia de referencia separada de los servicios instalados:
+   ```bash
+   git clone --branch release/v0.2 --single-branch https://github.com/AlanPalacios23/NEXA.git ~/nexa-deploy-source
+   cd ~/nexa-deploy-source
+   SHA=PEGA_EL_SHA_VERIFICADO
+   git checkout --detach "$SHA"
+   bash scripts/kali-deploy-demo.sh --plan "$SHA"
+   ```
+2. Si la ruta y el puerto coinciden con lo planeado, instala la candidata:
+   ```bash
+   bash scripts/kali-deploy-demo.sh --apply "$SHA"
+   bash scripts/kali-deploy-demo.sh --status
+   ```
+   El instalador se limita al modo demo y crea una credencial comercial aleatoria local en `~/nexa-hackaton/shared/.env`, con permisos privados. No copies ese archivo al repositorio o al chat. El panel del ensayo no requiere esa credencial. El instalador conserva el último SHA sano, hace un respaldo SQLite consistente antes de actualizar y confirma el SHA exacto, la preparación de la base y que los cobros reales están apagados.
+
+## Publicar y comprobar HTTPS
+
+- Configura solo un hostname dedicado de NEXA en tu túnel o proxy, apuntando a `http://127.0.0.1:18300`. No abras el puerto a Internet ni cambies las rutas de otros servicios. Conserva el encabezado `X-NEXA-Rehearsal` al reenviar peticiones y no caches las rutas de NEXA. Aplica límites de tráfico apropiados.
+- Desde otra red, ejecuta `npm run verify:demo -- https://TU-HOST --jury --sha="$SHA"` desde el checkout de ese SHA. Abre la URL sin cuenta de infraestructura y prueba **Empezar ensayo** hasta el CSV. En Android e iOS físicos, comprueba instalación, apertura independiente y recuperación al perder conexión.
+- Los ensayos duran hasta 20 minutos, viven en memoria y no sobreviven reinicios. No modifican el inventario compartido. El piloto bancario requiere un entorno y una base separados; este instalador no lo prepara ni habilita.
+- El instalador no configura el arranque automático al reiniciar Kali. Cualquier servicio de arranque debe usar solo este `PM2_HOME`.
 
 ## Recuperación
-Si falla una actualización, detener únicamente nexa-hackaton y volver al SHA anterior probado. No restablecer datos si no hace falta. Si una migración requiere restauración, conservar primero la base actual y sus archivos WAL/SHM con el proceso detenido; restaurar una copia verificada de la base demo, sin reutilizar WAL/SHM de otra copia. Reiniciar y comprobar modo, integridad y flujo. No utilizar estos pasos sobre la base piloto de Pey.
 
-El respaldo local se excluye de Git. No se ha ejecutado este procedimiento en un servidor real.
+```bash
+cd ~/nexa-deploy-source
+bash scripts/kali-deploy-demo.sh --rollback
+bash scripts/kali-deploy-demo.sh --status
+PM2_HOME="$HOME/nexa-hackaton/pm2" pm2 logs nexa-hackaton --lines 40 --nostream
+```
 
-El ensayo dura hasta 20 minutos y vive en memoria. No usa el inventario compartido, no requiere el token comercial y no sobrevive a reinicios del proceso. No lo actives en el piloto Pey.
+La reversión de código no restaura la base automáticamente. Si necesitas restaurarla, primero detén solo NEXA en su PM2 dedicado, conserva la base actual junto a sus archivos WAL/SHM y restaura una copia verificada. No reutilices los WAL/SHM de otra base. Los respaldos son locales y privados: conserva también una copia cifrada fuera del servidor. No uses esta guía en el entorno de Pey.
+
+El ensayo automatizado verifica instalación, actualización, respaldo, conflicto de puerto y reversión con Git, Node, HTTP y SQLite reales y un adaptador PM2 de prueba. Falta verificar PM2 y HTTPS en el Kali de destino.
