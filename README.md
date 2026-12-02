@@ -59,3 +59,6 @@ Total de compra visible antes de reservar (estimación visual; el servidor calcu
 
 ## Sesiones comerciales
 POST /api/business/login intercambia la credencial configurada por una sesión aleatoria de ocho horas. Las rutas comerciales requieren el token de sesión, nunca la credencial maestra. POST /api/business/logout revoca la sesión. Los hashes de sesión viven en memoria y se descartan al reiniciar PM2; no se persisten en el navegador. Límite global de diez intentos inválidos por minuto y 32 sesiones simultáneas; usar protección de tráfico en el proxy. Sigue siendo una cuenta comercial única, no un sistema multiusuario.
+
+## Publicación demo controlada
+Consultar `docs/deploy-demo.md`. `npm run preflight:demo` valida modo, host, puerto, aislamiento, ausencia de credenciales Pey y permisos del archivo .env. `npm run backup:demo` genera un respaldo consistente con VACUUM INTO y quick_check; mantenerlo local, cifrado y fuera de GitHub. El procedimiento no activa el piloto bancario ni cambia servicios existentes.
