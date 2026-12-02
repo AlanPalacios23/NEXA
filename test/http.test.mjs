@@ -11,12 +11,12 @@ import {once} from 'node:events';
 test('flujo HTTP demo: reserva, pago, demanda, entrega y autorización', {timeout:15000}, async t=>{
   const dir=await mkdtemp(join(tmpdir(),'nexa-test-'));
   const credential='test-only-token-32-characters-long';
-  const child=spawn(process.execPath,['src/server.mjs'],{env:{...process.env,PAYMENT_MODE:'demo',PORT:'0',HOST:'127.0.0.1',MERCHANT_TOKEN:credential,DB_PATH:join(dir,'test.sqlite')},stdio:['ignore','pipe','pipe']});
+  const child=spawn(process.execPath,['src/server.mjs'],{env:{...process.env,PAYMENT_MODE:'demo',JURY_SANDBOX:'1',PORT:'0',HOST:'127.0.0.1',MERCHANT_TOKEN:credential,DB_PATH:join(dir,'test.sqlite')},stdio:['ignore','pipe','pipe']});
   t.after(async()=>{if(child.exitCode===null&&child.signalCode===null){const done=once(child,'exit');child.kill();await done}await rm(dir,{recursive:true,force:true})});
   const origin=await new Promise((resolve,reject)=>{let output='';const timer=setTimeout(()=>reject(Error('Server startup timeout')),5000);child.stdout.on('data',c=>{output+=c;const match=output.match(/http:\/\/127\.0\.0\.1:(\d+)/);if(match){clearTimeout(timer);resolve(match[0])}});child.on('error',e=>{clearTimeout(timer);reject(e)});child.on('exit',code=>{clearTimeout(timer);reject(Error('Server exited '+code))})});
-  async function req(path,method='GET',body,token){const r=await fetch(origin+path,{method,headers:{...(body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})});return {status:r.status,data:await r.json()}}
+  async function req(path,method='GET',body,token,rehearsal){const r=await fetch(origin+path,{method,headers:{...(rehearsal?{'X-NEXA-Rehearsal':rehearsal}:{}),...(body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})});return {status:r.status,data:await r.json()}}
   const version=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8')).version;
-  const health=await req('/api/health');assert.equal(health.data.realPaymentsEnabled,false);assert.equal(health.data.version,version);const ready=await req('/api/ready');assert.equal(ready.status,200);assert.deepEqual(ready.data,{ready:true,database:true,mode:'demo',version:version,realPaymentsEnabled:false});
+  const health=await req('/api/health');assert.equal(health.data.realPaymentsEnabled,false);assert.equal(health.data.jurySandbox,true);assert.equal(health.data.version,version);const ready=await req('/api/ready');assert.equal(ready.status,200);assert.deepEqual(ready.data,{ready:true,database:true,mode:'demo',version:version,realPaymentsEnabled:false});
   const page=await fetch(origin+'/');assert.equal(page.status,200);assert.match(page.headers.get('content-security-policy'),/script-src 'self'/);assert.match(await page.text(),/src="\/app.js"/);
   const script=await fetch(origin+'/app.js');assert.equal(script.status,200);assert.match(script.headers.get('content-type'),/javascript/);assert.match(await script.text(),/async function showOrder/);
   const manifest=await fetch(origin+'/manifest.webmanifest');assert.equal(manifest.status,200);const pwa=await manifest.json();assert.equal(pwa.display,'standalone');
@@ -28,7 +28,7 @@ test('flujo HTTP demo: reserva, pago, demanda, entrega y autorización', {timeou
   }
   const sw=await fetch(origin+'/sw.js');assert.equal(sw.status,200);assert.equal(sw.headers.get('cache-control'),'no-store');
   const run=promisify(execFile);
-  const verify=await run(process.execPath,['scripts/verify-demo.mjs',origin],{timeout:5000});
+  const verify=await run(process.execPath,['scripts/verify-demo.mjs',origin,'--jury'],{timeout:5000});
   assert.match(verify.stdout,/cobros reales desactivados/);
   await assert.rejects(run(process.execPath,['scripts/verify-demo.mjs','http://example.invalid'],{timeout:5000}),/La demo externa debe usar HTTPS/);
   assert.equal((await req('/api/business')).status,401);
@@ -39,6 +39,20 @@ test('flujo HTTP demo: reserva, pago, demanda, entrega y autorización', {timeou
   const login=await req('/api/business/login','POST',{credential});assert.equal(login.status,200);const merchant=login.data.token;assert.match(merchant,/^[a-f0-9]{64}$/);
   const lots=(await req('/api/lots')).data;
   const lot=lots[0];assert.equal(lot.available,80);
+  const a=(await req('/api/rehearsal','POST')).data.token;
+  const b=(await req('/api/rehearsal','POST')).data.token;
+  const aLot=(await req('/api/lots','GET',null,null,a)).data[0];
+  const bLot=(await req('/api/lots','GET',null,null,b)).data[0];
+  assert.notEqual(aLot.id,bLot.id);assert.notEqual(aLot.id,lot.id);
+  const trial=await req('/api/orders','POST',{lotId:aLot.id,qty:2},null,a);assert.equal(trial.status,201);
+  assert.equal((await req('/api/orders/'+trial.data.id,'GET',null,trial.data.token,b)).status,404);
+  assert.equal((await req('/api/orders/'+trial.data.id,'GET',null,trial.data.token)).status,404);
+  assert.equal((await req('/api/lots','GET',null,null,b)).data[0].available,80);
+  assert.equal((await req('/api/business','GET',null,null,a)).data.orders.length,1);
+  assert.equal((await req('/api/business','GET',null,merchant)).data.orders.length,0);
+  assert.equal((await req('/api/rehearsal','DELETE',null,null,a)).status,200);
+  assert.equal((await req('/api/business','GET',null,merchant,a)).status,410);
+  assert.equal((await req('/api/rehearsal','GET',null,null,b)).status,200);
   const cancel=(await req('/api/orders','POST',{lotId:lot.id,qty:1})).data;
   assert.equal((await req('/api/orders/'+cancel.id+'/cancel','POST',null,'wrong')).status,404);
   assert.equal((await req('/api/orders/'+cancel.id+'/cancel','POST',null,cancel.token)).data.status,'cancelled');
@@ -60,3 +74,9 @@ test('flujo HTTP demo: reserva, pago, demanda, entrega y autorización', {timeou
   assert.equal((await req('/api/business/logout','POST',null,merchant)).status,200);assert.equal((await req('/api/business','GET',null,merchant)).status,401);
 });
 test('modo Pey bloqueado antes de iniciar', {timeout:5000}, async()=>{const child=spawn(process.execPath,['src/server.mjs'],{env:{PATH:process.env.PATH,PAYMENT_MODE:'pey',MERCHANT_TOKEN:'test-only-token-32-characters-long'},stdio:['ignore','ignore','pipe']});let err='';child.stderr.on('data',c=>err+=c);const [code]=await once(child,'exit');assert.notEqual(code,0);assert.match(err,/Cobros reales bloqueados/)});
+
+test('el modo banco rechaza el ensayo aunque el piloto tenga valores de prueba', {timeout:5000}, async()=>{
+  const child=spawn(process.execPath,['src/server.mjs'],{env:{PATH:process.env.PATH,PAYMENT_MODE:'pey',JURY_SANDBOX:'1',PORT:'0',MERCHANT_TOKEN:'prueba-comercio-'.repeat(3),PEY_PILOT_TOKEN:'prueba-piloto-'.repeat(3),PEY_PILOT_APPROVAL:'I_AUTHORIZE_ONE_CENT_PILOT',PEY_API_KEY:'test-not-a-provider-key',PEY_API_KEY_ID:'test-key-id',PEY_WEBHOOK_SECRET:'test-secret',PEY_BANK_ACCOUNT_ID:'test-bank-id'},stdio:['ignore','ignore','pipe']});
+  let errors='';child.stderr.on('data',c=>errors+=c);
+  const [code]=await once(child,'exit');assert.notEqual(code,0);assert.match(errors,/ensayo del jurado solo está disponible en modo demo/);
+});

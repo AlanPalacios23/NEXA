@@ -1,4 +1,4 @@
-# NEXA v0.2.0-rc.2 — Criterios de aceptación
+# NEXA v0.2.0-rc.3 — Criterios de aceptación
 
 ## Revisión técnica
 - Node 22 y 24: todas las pruebas unitarias y HTTP pasan.
@@ -9,6 +9,8 @@
 - No mezclar datos demo/piloto, no publicar secretos, no reutilizar QR incierto.
 
 - PWA: iconos PNG para iOS y Android, modo sin conexión sin guardar pedidos, regreso al catálogo tras recuperar internet. Verificación de la demo publicada mediante GET, sin crear pedidos ni contactar a Pey.
+
+- Dos sesiones de ensayo independientes recorren compra, pago simulado, PIN, cierre y CSV. Reiniciar un ensayo no borra otra sesión ni la demo persistente.
 
 ## Validación externa (pendiente de evidencia)
 - SHA exacto de CI, URL HTTPS y verificación desde una red externa.

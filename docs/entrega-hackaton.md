@@ -11,7 +11,7 @@ NEXA ayuda a negocios locales a saber cuánto producir antes de preparar su sigu
 
 ## Lo que debe funcionar antes de enviar
 
-1. Publicar y verificar la demo HTTPS según [la guía de despliegue](deploy-demo.md). Abrir desde otra red y sin cuenta de infraestructura. Si se incluye acceso al panel comercial, compartir solo una credencial de prueba para datos sintéticos, nunca la credencial del piloto.
+1. Publicar y verificar la demo HTTPS según [la guía de despliegue](deploy-demo.md). Abrir desde otra red y sin cuenta de infraestructura. Activa el ensayo aislado para que el jurado use el panel sin contraseña de comercio. Nunca compartas una credencial del piloto.
 2. Verificar en el portal de Pey que las credenciales productivas estén habilitadas y que la cuenta destino pertenezca al titular autorizado. La validación del proveedor puede tardar; comprobarla antes de grabar. No enviar secretos por chat, GitHub ni video.
 3. Con autorización específica, usar un entorno y una base aislados para el piloto de MXN $0.01. Mantener el demo público en modo simulado. Comprobar que se genera el mensaje CoDi, que la transacción se confirma, que NEXA reacciona y que el resultado coincide con los registros de Pey y el banco. No reintentar un cobro incierto.
 4. Grabar del QR generado por NEXA hasta la confirmación visible. Ocultar CLABE, datos del pagador, secretos y valores que permitan reutilizar el QR. Al mostrar la recomendación y el CSV, separar los datos sintetizados de los resultados de campo. Una simulación no sustituye la integración productiva exigida.
@@ -26,7 +26,7 @@ NEXA ayuda a negocios locales a saber cuánto producir antes de preparar su sigu
 
 ## Instrucciones para el jurado
 
-En la URL de demo, elige un producto disponible y reserva dos piezas. Selecciona **Simular confirmación**; no se mueve dinero. Consulta el PIN. Si se entregó una credencial de prueba, abre **Negocio**, valida la recogida con el PIN y consulta **Impacto**. El video documenta de forma separada la integración productiva si el piloto fue completado y verificado.
+En la URL de demo, selecciona **Empezar ensayo**, elige Conchas artesanales y reserva dos piezas. Pulsa **Simular confirmación**: no se mueve dinero. Copia tu PIN, abre **Negocio** y valida la recogida. Cierra el lote con 10 piezas producidas, 4 ventas sin reserva y 2 piezas de merma. En **Impacto** descarga el CSV. El ensayo no necesita credenciales y solo contiene datos de ejemplo. Pulsa **Nuevo ensayo** para volver a empezar. El video documenta de forma separada la integración productiva si el piloto fue completado y verificado.
 
 ## Declaración para revisar antes de enviar
 

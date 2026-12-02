@@ -9,7 +9,7 @@ const dir=await mkdtemp(join(tmpdir(),'nexa-browser-'));
 const merchant='browser-test-only-merchant-token-32';
 let server,browser;
 function startServer(port='0'){
-  server=spawn(process.execPath,['src/server.mjs'],{env:{...process.env,HOST:'127.0.0.1',PORT:port,PAYMENT_MODE:'demo',DB_PATH:join(dir,'browser.sqlite'),MERCHANT_TOKEN:merchant},stdio:['ignore','pipe','inherit']});
+  server=spawn(process.execPath,['src/server.mjs'],{env:{...process.env,HOST:'127.0.0.1',PORT:port,PAYMENT_MODE:'demo',JURY_SANDBOX:'1',DB_PATH:join(dir,'browser.sqlite'),MERCHANT_TOKEN:merchant},stdio:['ignore','pipe','inherit']});
   return new Promise((resolve,reject)=>{let out='';const timer=setTimeout(()=>reject(Error('server timeout')),10000);server.stdout.on('data',c=>{out+=c;const m=out.match(/http:\/\/127\.0\.0\.1:\d+/);if(m){clearTimeout(timer);resolve(m[0])}});server.once('error',e=>{clearTimeout(timer);reject(e)});server.once('exit',code=>{clearTimeout(timer);reject(Error('server exited '+code))})});
 }
 async function stopServer(){
@@ -66,5 +66,46 @@ try{
  await recovering.evaluate(()=>window.dispatchEvent(new Event('online')));
  await recovering.getByRole('heading',{name:'Reserva. Paga. Recoge.'}).waitFor();
  await reconnect.close();
- console.log('NEXA browser smoke PASS (mobile, desktop, checkout, reload, delivery, closure, CSV, install guidance, offline, reconnect)');
+ const first=await browser.newContext({acceptDownloads:true});
+ const second=await browser.newContext();
+ const one=await first.newPage(),two=await second.newPage();
+ for(const p of [one,two]){
+   await p.goto(origin);
+   await p.getByRole('button',{name:'Empezar ensayo'}).click();
+   await p.getByText('ENSAYO DEL JURADO · Sin dinero real').waitFor();
+   await p.getByRole('button',{name:'Reservar con CoDi'}).waitFor();
+ }
+ await one.getByLabel('Cantidad').fill('2');
+ await one.getByRole('button',{name:'Reservar con CoDi'}).click();
+ await one.getByRole('button',{name:'Simular confirmación'}).click();
+ await one.getByRole('heading',{name:'Reserva confirmada'}).waitFor();
+ await one.reload();
+ await one.getByRole('heading',{name:'Mis pedidos'}).waitFor();
+ await one.getByRole('button',{name:/Pedido [a-f0-9]/}).click();
+ await one.getByRole('heading',{name:'Reserva confirmada'}).waitFor();
+ const trialPin=await one.locator('.notice strong').textContent();
+ await one.getByRole('button',{name:'Negocio'}).click();
+ await one.getByRole('heading',{name:'Tu negocio en control'}).waitFor();
+ await one.getByLabel('Código de recogida').fill(trialPin);
+ await one.getByRole('button',{name:'Validar entrega'}).click();
+ await one.locator('.order-row[data-state="delivered"]').waitFor();
+ await one.getByLabel('Producción real').fill('10');
+ await one.getByLabel('Ventas sin reserva').fill('4');
+ await one.getByLabel('Merma real (piezas)').fill('2');
+ await one.getByRole('button',{name:'Registrar cierre definitivo'}).click();
+ await one.getByText('Producción registrada: 10').waitFor();
+ const trialCsv=one.waitForEvent('download');await one.getByRole('button',{name:'Descargar reporte CSV'}).click();
+ assert.equal((await trialCsv).suggestedFilename(),'nexa-impact.csv');
+ await two.getByText('80 unidades disponibles').waitFor();
+ await two.getByRole('button',{name:'Negocio'}).click();
+ await two.getByRole('heading',{name:'Tu negocio en control'}).waitFor();
+ assert.equal(await two.locator('form[data-order]').count(),0);
+ await one.getByRole('button',{name:'Nuevo ensayo'}).click();
+ await one.getByText('80 unidades disponibles').waitFor();
+ await one.getByRole('button',{name:'Salir del ensayo'}).click();
+ await one.getByText('DEMO · Sin dinero real',{exact:true}).waitFor();
+ await one.getByRole('button',{name:'Negocio'}).click();
+ await one.getByRole('heading',{name:'Acceso comercial'}).waitFor();
+ await first.close();await second.close();
+ console.log('NEXA browser smoke PASS (mobile, desktop, checkout, reload, delivery, closure, CSV, install guidance, offline, reconnect, isolated jury rehearsal)');
 }finally{await browser?.close();await stopServer();await rm(dir,{recursive:true,force:true})}

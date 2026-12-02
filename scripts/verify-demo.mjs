@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-async function verify(rawUrl, expectedVersion) {
+async function verify(rawUrl, expectedVersion, expectJury) {
   const origin = new URL(rawUrl);
   assert(!origin.username && !origin.password && origin.pathname === '/' && !origin.search && !origin.hash,
     'Indica únicamente el origen de NEXA, sin credenciales, rutas ni parámetros.');
@@ -21,6 +21,7 @@ async function verify(rawUrl, expectedVersion) {
     assert.equal(state.mode, 'demo', path + ' no está en modo demo');
     assert.equal(state.realPaymentsEnabled, false, path + ' no confirma que los cobros estén desactivados');
     assert.equal(state.version, expectedVersion, path + ' publicó otra versión');
+    if (expectJury && path.endsWith('/health')) assert.equal(state.jurySandbox, true, 'Falta habilitar el ensayo del jurado');
     if (path.endsWith('/ready')) assert(state.ready === true && state.database === true, 'La base no está lista');
   }
   const manifest = await (await get('/manifest.webmanifest', 'application/manifest+json')).json();
@@ -39,7 +40,11 @@ async function verify(rawUrl, expectedVersion) {
 
 try {
   const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
-  await verify(process.argv[2] || 'http://127.0.0.1:18300', version);
+  const args = process.argv.slice(2);
+  const expectJury = args.includes('--jury');
+  const origins = args.filter(arg => arg !== '--jury');
+  assert(origins.length <= 1, 'Uso: npm run verify:demo -- [origen] [--jury]');
+  await verify(origins[0] || 'http://127.0.0.1:18300', version, expectJury);
 } catch (error) {
   console.error('No se pudo verificar NEXA:', error.message);
   process.exitCode = 1;
