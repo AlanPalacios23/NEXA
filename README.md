@@ -1,4 +1,4 @@
-# NEXA · Hackatón México 2026 · v0.2.0-rc.4
+# NEXA · Hackatón México 2026 · v0.2.0-rc.5
 
 Conecta. Cobra. Crece. Plataforma de preventas e inteligencia comercial. Objetivo del concurso: convertir cobros CoDi confirmados en decisiones de producción.
 
@@ -66,8 +66,8 @@ Consultar `docs/deploy-demo.md`. `npm run preflight:demo` valida modo, host, pue
 ## Recuperación de arranque y conciliación comercial
 Al iniciar un único proceso NEXA, las reservas que quedaron en creación pasan a revisión. No se reenvía POST a Pey ni se libera capacidad de cobros bancarios inciertos. La demo expira normalmente. El panel comercial muestra el producto y permite conciliar el QR conocido desde cada pedido, sin mostrar tokens de cliente. Los movimientos no aceptados se cuentan por separado. QR desconocido sigue requiriendo revisión externa.
 
-## Candidata RC4
-La versión se obtiene de package.json y se reporta en /api/health y /api/ready. El modo PUBLIC_DEMO=1 ejecuta preflight al arrancar; PM2 permite finalizar solicitudes antes de detener el proceso. Consultar docs/release-candidate.md para criterios de aceptación. La etiqueta RC4 identifica una revisión candidata de código, no una certificación de producción ni una entrega al concurso.
+## Candidata RC5
+La versión se obtiene de package.json y se reporta en /api/health y /api/ready. El modo PUBLIC_DEMO=1 ejecuta preflight al arrancar; PM2 permite finalizar solicitudes antes de detener el proceso. Consultar docs/release-candidate.md para criterios de aceptación. La etiqueta RC5 identifica una revisión candidata de código, no una certificación de producción ni una entrega al concurso.
 
 ## Instalación móvil y verificación de la demo
 La PWA ofrece instalación cuando el navegador la admite y muestra los pasos en Safari para iOS. Sirve iconos PNG normales y adaptables. Sin internet no almacena pedidos, tokens ni datos de pago en la caché del service worker. `npm run verify:demo -- https://TU-HOST` comprueba la versión, disponibilidad e iconos sin escribir datos. La instalación real en iOS y Android sigue pendiente de verificación en dispositivos físicos.
@@ -77,3 +77,6 @@ Activa `JURY_SANDBOX=1` en modo demo. En **Empezar ensayo** cada visitante recib
 
 ## Kali y PM2
 Usa el [instalador de demo](docs/deploy-demo.md) fijando el SHA verificado. Deja datos y respaldos fuera de las versiones, usa un PM2 dedicado y recupera el último SHA sano si el nuevo no arranca. No modifica el túnel ni habilita Pey.
+
+## Recuperación ante una respuesta perdida
+Las reservas y publicaciones usan una clave de reintento guardada en la sesión del navegador. Si se pierde la respuesta, recupera la operación original en lugar de crear otra. Entregar con el mismo PIN o registrar el mismo cierre devuelve el resultado previo; un cierre con cifras distintas se rechaza. El navegador deja de esperar tras 12 segundos sin asumir que la operación se canceló.

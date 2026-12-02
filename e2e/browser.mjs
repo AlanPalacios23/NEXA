@@ -21,6 +21,17 @@ try{
  const origin=await startServer();
  browser=await chromium.launch({headless:true});
  const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,acceptDownloads:true});
+ const dropAfterCommit=async(p,pattern,status)=>{
+  const capture={count:0};
+  await p.route(pattern,async route=>{
+   if(route.request().method()!=='POST'||capture.count)return route.continue();
+   const result=await route.fetch();
+   assert.equal(result.status(),status);
+   capture.count++;
+   await route.abort('failed');
+  });
+  return capture;
+ };
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(origin);await page.getByRole('heading',{name:'Reserva. Paga. Recoge.'}).waitFor();
  await page.getByRole('searchbox').fill('inexistente');await page.getByText('No encontramos productos').waitFor();await page.getByRole('searchbox').fill('conchas');
@@ -28,12 +39,25 @@ try{
  // Simulate a committed reservation whose HTTP response never reaches the customer.
  let lost=false;await page.route('**/api/orders',async route=>{if(route.request().method()==='POST'&&!lost){lost=true;const response=await route.fetch();assert.equal(response.status(),201);await route.abort('failed')}else await route.continue()});
  await page.getByLabel('Cantidad').fill('2');assert.match(await page.locator('output').textContent(),/50\.00/);await page.getByRole('button',{name:'Reservar con CoDi'}).click();await page.getByRole('heading',{name:'Recuperar reserva pendiente'}).waitFor();await page.reload();await page.getByRole('button',{name:'Recuperar pedido'}).click();
- await page.getByRole('heading',{name:'Paga con CoDi'}).waitFor();await page.getByRole('button',{name:'Simular confirmación'}).click();await page.getByRole('heading',{name:'Reserva confirmada'}).waitFor();
+ await page.getByRole('heading',{name:'Paga con CoDi'}).waitFor();
+ const paymentDrop=await dropAfterCommit(page,'**/api/orders/*/simulate',200);
+ await page.getByRole('button',{name:'Simular confirmación'}).click();await page.getByRole('heading',{name:'Reserva confirmada'}).waitFor();
+ assert.equal(paymentDrop.count,1);
  const pin=await page.locator('.notice strong').textContent();assert.match(pin,/^\d{6}$/);
  await page.reload();await page.getByRole('heading',{name:'Mis pedidos'}).waitFor();await page.getByRole('button',{name:/Pedido [a-f0-9]/}).click();await page.getByRole('heading',{name:'Reserva confirmada'}).waitFor();
  await page.getByRole('button',{name:'Negocio'}).click();await page.getByLabel('Token de comercio').fill(merchant);await page.getByRole('button',{name:'Entrar'}).click();await page.getByRole('heading',{name:'Tu negocio en control'}).waitFor();assert.equal(await page.locator('form[data-order]').count(),1);await page.getByRole('button',{name:'Impacto',exact:true}).click();await page.getByRole('heading',{name:'Impacto observado'}).waitFor();
- await page.getByLabel('Filtrar pedidos').selectOption('delivered');await page.getByText('No hay pedidos en este estado.').waitFor();await page.getByLabel('Filtrar pedidos').selectOption('paid');await page.getByLabel('Código de recogida').fill(pin);await page.getByRole('button',{name:'Validar entrega'}).click();await page.locator('.order-row[data-state="delivered"]').waitFor();
- await page.getByLabel('Producción real').fill('10');await page.getByLabel('Ventas sin reserva').fill('4');await page.getByLabel('Merma real (piezas)').fill('2');await page.getByRole('button',{name:'Registrar cierre definitivo'}).click();await page.getByText('Producción registrada: 10').waitFor();
+ await page.getByLabel('Filtrar pedidos').selectOption('delivered');await page.getByText('No hay pedidos en este estado.').waitFor();await page.getByLabel('Filtrar pedidos').selectOption('paid');await page.getByLabel('Código de recogida').fill(pin);
+ const deliveryDrop=await dropAfterCommit(page,'**/api/business/deliver',200);
+ await page.getByRole('button',{name:'Validar entrega'}).click();
+ await page.getByRole('alert').filter({hasText:/No pudimos conectar/}).waitFor();
+ await page.getByRole('button',{name:'Validar entrega'}).click();
+ await page.locator('.order-row[data-state="delivered"]').waitFor();assert.equal(deliveryDrop.count,1);
+ await page.getByLabel('Producción real').fill('10');await page.getByLabel('Ventas sin reserva').fill('4');await page.getByLabel('Merma real (piezas)').fill('2');
+ const closureDrop=await dropAfterCommit(page,'**/api/business/close-lot',201);
+ await page.getByRole('button',{name:'Registrar cierre definitivo'}).click();
+ await page.getByRole('alert').filter({hasText:/No pudimos conectar/}).waitFor();
+ await page.getByRole('button',{name:'Registrar cierre definitivo'}).click();
+ await page.getByText('Producción registrada: 10').waitFor();assert.equal(closureDrop.count,1);
  const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:'Descargar reporte CSV'}).click();assert.equal((await downloaded).suggestedFilename(),'nexa-impact.csv');
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  await page.setViewportSize({width:1440,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
@@ -100,6 +124,23 @@ try{
  await two.getByRole('button',{name:'Negocio'}).click();
  await two.getByRole('heading',{name:'Tu negocio en control'}).waitFor();
  assert.equal(await two.locator('form[data-order]').count(),0);
+ const publishDrop=await dropAfterCommit(one,'**/api/business/lots',201);
+ const publish=one.locator('#lot');
+ await publish.getByLabel('Producto').fill('Bizcochos de prueba');
+ await publish.getByLabel('Precio (MXN)').fill('25');
+ await publish.getByLabel('Costo (MXN)').fill('10');
+ await publish.getByLabel('Capacidad').fill('15');
+ await publish.getByLabel('Producción habitual').fill('16');
+ await publish.getByLabel('Horario de recogida').fill('17:30');
+ await publish.getByRole('button',{name:'Publicar',exact:true}).click();
+ await one.getByRole('alert').filter({hasText:/No pudimos conectar/}).waitFor();
+ await one.reload();
+ await one.getByRole('button',{name:'Negocio'}).click();
+ await one.getByRole('button',{name:'Recuperar publicación'}).click();
+ await one.locator('#lot').getByRole('button',{name:'Publicar',exact:true}).waitFor();
+ await one.getByRole('button',{name:'Clientes',exact:true}).click();
+ const product=one.getByRole('heading',{name:'Bizcochos de prueba',exact:true});
+ await product.waitFor();assert.equal(await product.count(),1);assert.equal(publishDrop.count,1);
  await one.getByRole('button',{name:'Nuevo ensayo'}).click();
  await one.getByText('80 unidades disponibles').waitFor();
  await one.getByRole('button',{name:'Salir del ensayo'}).click();
@@ -107,5 +148,5 @@ try{
  await one.getByRole('button',{name:'Negocio'}).click();
  await one.getByRole('heading',{name:'Acceso comercial'}).waitFor();
  await first.close();await second.close();
- console.log('NEXA browser smoke PASS (mobile, desktop, checkout, reload, delivery, closure, CSV, install guidance, offline, reconnect, isolated jury rehearsal)');
+ console.log('NEXA browser smoke PASS (mobile, desktop, checkout, reload, delivery, closure, CSV, install guidance, offline, reconnect, isolated jury rehearsal, dropped mutation responses)');
 }finally{await browser?.close();await stopServer();await rm(dir,{recursive:true,force:true})}
