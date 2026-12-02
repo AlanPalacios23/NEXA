@@ -1,6 +1,6 @@
 {
   "name": "nexa-hackaton",
-  "version": "0.2.0-rc.1",
+  "version": "0.2.0-rc.2",
   "private": true,
   "type": "module",
   "engines": {
@@ -10,6 +10,7 @@
     "start": "node --env-file-if-exists=.env src/server.mjs",
     "test": "node --test",
     "preflight:demo": "node --env-file=.env scripts/preflight-cli.mjs",
-    "backup:demo": "node scripts/backup-demo.mjs"
+    "backup:demo": "node scripts/backup-demo.mjs",
+    "verify:demo": "node scripts/verify-demo.mjs"
   }
 }

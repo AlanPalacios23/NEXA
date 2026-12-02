@@ -1,4 +1,4 @@
-# NEXA · Hackatón México 2026 · v0.2.0-rc.1
+# NEXA · Hackatón México 2026 · v0.2.0-rc.2
 
 Conecta. Cobra. Crece. Plataforma de preventas e inteligencia comercial. Objetivo del concurso: convertir cobros CoDi confirmados en decisiones de producción.
 
@@ -66,5 +66,8 @@ Consultar `docs/deploy-demo.md`. `npm run preflight:demo` valida modo, host, pue
 ## Recuperación de arranque y conciliación comercial
 Al iniciar un único proceso NEXA, las reservas que quedaron en creación pasan a revisión. No se reenvía POST a Pey ni se libera capacidad de cobros bancarios inciertos. La demo expira normalmente. El panel comercial muestra el producto y permite conciliar el QR conocido desde cada pedido, sin mostrar tokens de cliente. Los movimientos no aceptados se cuentan por separado. QR desconocido sigue requiriendo revisión externa.
 
-## Candidata RC1
-La versión se obtiene de package.json y se reporta en /api/health y /api/ready. El modo PUBLIC_DEMO=1 ejecuta preflight al arrancar; PM2 permite finalizar solicitudes antes de detener el proceso. Consultar docs/release-candidate.md para criterios de aceptación. La etiqueta RC1 identifica una revisión candidata de código, no una certificación de producción ni una entrega al concurso.
+## Candidata RC2
+La versión se obtiene de package.json y se reporta en /api/health y /api/ready. El modo PUBLIC_DEMO=1 ejecuta preflight al arrancar; PM2 permite finalizar solicitudes antes de detener el proceso. Consultar docs/release-candidate.md para criterios de aceptación. La etiqueta RC2 identifica una revisión candidata de código, no una certificación de producción ni una entrega al concurso.
+
+## Instalación móvil y verificación de la demo
+La PWA ofrece instalación cuando el navegador la admite y muestra los pasos en Safari para iOS. Sirve iconos PNG normales y adaptables. Sin internet no almacena pedidos, tokens ni datos de pago en la caché del service worker. `npm run verify:demo -- https://TU-HOST` comprueba la versión, disponibilidad e iconos sin escribir datos. La instalación real en iOS y Android sigue pendiente de verificación en dispositivos físicos.

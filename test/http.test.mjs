@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {spawn} from 'node:child_process';
+import {execFile,spawn} from 'node:child_process';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {readFileSync} from 'node:fs';
+import {promisify} from 'node:util';
 import {once} from 'node:events';
 
 test('flujo HTTP demo: reserva, pago, demanda, entrega y autorización', {timeout:15000}, async t=>{
@@ -13,11 +15,22 @@ test('flujo HTTP demo: reserva, pago, demanda, entrega y autorización', {timeou
   t.after(async()=>{if(child.exitCode===null&&child.signalCode===null){const done=once(child,'exit');child.kill();await done}await rm(dir,{recursive:true,force:true})});
   const origin=await new Promise((resolve,reject)=>{let output='';const timer=setTimeout(()=>reject(Error('Server startup timeout')),5000);child.stdout.on('data',c=>{output+=c;const match=output.match(/http:\/\/127\.0\.0\.1:(\d+)/);if(match){clearTimeout(timer);resolve(match[0])}});child.on('error',e=>{clearTimeout(timer);reject(e)});child.on('exit',code=>{clearTimeout(timer);reject(Error('Server exited '+code))})});
   async function req(path,method='GET',body,token){const r=await fetch(origin+path,{method,headers:{...(body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})});return {status:r.status,data:await r.json()}}
-  const health=await req('/api/health');assert.equal(health.data.realPaymentsEnabled,false);assert.equal(health.data.version,'0.2.0-rc.1');const ready=await req('/api/ready');assert.equal(ready.status,200);assert.deepEqual(ready.data,{ready:true,database:true,mode:'demo',version:'0.2.0-rc.1',realPaymentsEnabled:false});
+  const version=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8')).version;
+  const health=await req('/api/health');assert.equal(health.data.realPaymentsEnabled,false);assert.equal(health.data.version,version);const ready=await req('/api/ready');assert.equal(ready.status,200);assert.deepEqual(ready.data,{ready:true,database:true,mode:'demo',version:version,realPaymentsEnabled:false});
   const page=await fetch(origin+'/');assert.equal(page.status,200);assert.match(page.headers.get('content-security-policy'),/script-src 'self'/);assert.match(await page.text(),/src="\/app.js"/);
   const script=await fetch(origin+'/app.js');assert.equal(script.status,200);assert.match(script.headers.get('content-type'),/javascript/);assert.match(await script.text(),/async function showOrder/);
-  const manifest=await fetch(origin+'/manifest.webmanifest');assert.equal(manifest.status,200);assert.equal((await manifest.json()).display,'standalone');
+  const manifest=await fetch(origin+'/manifest.webmanifest');assert.equal(manifest.status,200);const pwa=await manifest.json();assert.equal(pwa.display,'standalone');
+  assert.deepEqual(pwa.icons.map(i=>[i.sizes,i.purpose]),[['192x192','any'],['512x512','any'],['512x512','maskable']]);
+  for(const [path,size] of [...pwa.icons.map(i=>[i.src,Number(i.sizes.split('x')[0])]),['/icon-180.png',180]]){
+    const icon=await fetch(origin+path);assert.equal(icon.status,200);assert.equal(icon.headers.get('content-type'),'image/png');
+    const bytes=Buffer.from(await icon.arrayBuffer());assert.equal(bytes.subarray(1,4).toString(),'PNG');
+    assert.equal(bytes.readUInt32BE(16),size);assert.equal(bytes.readUInt32BE(20),size);
+  }
   const sw=await fetch(origin+'/sw.js');assert.equal(sw.status,200);assert.equal(sw.headers.get('cache-control'),'no-store');
+  const run=promisify(execFile);
+  const verify=await run(process.execPath,['scripts/verify-demo.mjs',origin],{timeout:5000});
+  assert.match(verify.stdout,/cobros reales desactivados/);
+  await assert.rejects(run(process.execPath,['scripts/verify-demo.mjs','http://example.invalid'],{timeout:5000}),/La demo externa debe usar HTTPS/);
   assert.equal((await req('/api/business')).status,401);
   assert.equal((await fetch(origin+'/api/business/impact.csv')).status,401);
   assert.equal((await req('/api/business','GET',null,'local-demo-only')).status,401);

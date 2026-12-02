@@ -6,8 +6,8 @@ Requisitos: Node.js 22.13+, PM2, un directorio dedicado al checkout, puerto loca
 2. Crear .env local con permisos 600, PAYMENT_MODE=demo, PUBLIC_DEMO=1, HOST=127.0.0.1, PORT=18300 y MERCHANT_TOKEN aleatorio de al menos 32 caracteres. No incluir variables PEY_. No publicar secretos.
 3. Ejecutar npm test y npm run preflight:demo. Si ya existe data/demo.sqlite, ejecutar npm run backup:demo y conservar el respaldo privado, cifrado y separado del servidor cuando sea posible.
 4. Verificar que 18300 está libre o corresponde exclusivamente a NEXA. Iniciar con pm2 start ecosystem.config.cjs; para actualizar una instancia propia usar pm2 restart nexa-hackaton --update-env. No detener otros procesos.
-5. Consultar http://127.0.0.1:18300/api/health y confirmar mode=demo y realPaymentsEnabled=false. Consultar también /api/ready y exigir HTTP 200, ready=true, database=true y versión esperada. Validar flujo completo con una reserva simulada.
-6. Configurar un hostname HTTPS dedicado hacia 127.0.0.1:18300. Aplicar límites de tráfico y proteger el acceso si se comparte con un jurado. No exponer el puerto directamente. Repetir health y recorrido desde el exterior; comprobar instalación PWA en dispositivos reales.
+5. Ejecutar `npm run verify:demo`: verifica que la versión activa sea la del checkout, que la base esté lista, que los cobros reales estén desactivados y que se sirvan los recursos PWA. Validar flujo completo con una reserva simulada.
+6. Configurar un hostname HTTPS dedicado hacia 127.0.0.1:18300. Aplicar límites de tráfico y proteger el acceso si se comparte con un jurado. No exponer el puerto directamente. Desde otra red, repetir `npm run verify:demo -- https://TU-HOST` (si el proxy requiere autenticación, verificar tras iniciar sesión en el navegador). Recorrer la demo e instalarla en Safari/iOS y Chrome/Android físicos. En cada uno: comprobar nombre e icono, apertura independiente, aviso sin conexión y recuperación sin repetir la reserva.
 7. Guardar el SHA probado y la configuración de proxy. Solo después ejecutar pm2 save si corresponde.
 
 ## Recuperación

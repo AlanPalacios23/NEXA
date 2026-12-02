@@ -7,10 +7,18 @@ import { join } from 'node:path';
 import { once } from 'node:events';
 const dir=await mkdtemp(join(tmpdir(),'nexa-browser-'));
 const merchant='browser-test-only-merchant-token-32';
-const server=spawn(process.execPath,['src/server.mjs'],{env:{...process.env,HOST:'127.0.0.1',PORT:'0',PAYMENT_MODE:'demo',DB_PATH:join(dir,'browser.sqlite'),MERCHANT_TOKEN:merchant},stdio:['ignore','pipe','inherit']});
-let browser;
+let server,browser;
+function startServer(port='0'){
+  server=spawn(process.execPath,['src/server.mjs'],{env:{...process.env,HOST:'127.0.0.1',PORT:port,PAYMENT_MODE:'demo',DB_PATH:join(dir,'browser.sqlite'),MERCHANT_TOKEN:merchant},stdio:['ignore','pipe','inherit']});
+  return new Promise((resolve,reject)=>{let out='';const timer=setTimeout(()=>reject(Error('server timeout')),10000);server.stdout.on('data',c=>{out+=c;const m=out.match(/http:\/\/127\.0\.0\.1:\d+/);if(m){clearTimeout(timer);resolve(m[0])}});server.once('error',e=>{clearTimeout(timer);reject(e)});server.once('exit',code=>{clearTimeout(timer);reject(Error('server exited '+code))})});
+}
+async function stopServer(){
+  if(server&&server.exitCode===null&&server.signalCode===null){
+    const done=once(server,'exit');server.kill();await done;
+  }
+}
 try{
- const origin=await new Promise((resolve,reject)=>{let out='';const timer=setTimeout(()=>reject(Error('server timeout')),10000);server.stdout.on('data',c=>{out+=c;const m=out.match(/http:\/\/127\.0\.0\.1:\d+/);if(m){clearTimeout(timer);resolve(m[0])}});server.once('exit',code=>{clearTimeout(timer);reject(Error('server exited '+code))})});
+ const origin=await startServer();
  browser=await chromium.launch({headless:true});
  const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,acceptDownloads:true});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -30,5 +38,33 @@ try{
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  await page.setViewportSize({width:1440,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  await page.getByRole('button',{name:'Cerrar sesión comercial'}).click();await page.getByRole('heading',{name:'Reserva. Paga. Recoge.'}).waitFor();await page.getByRole('button',{name:'Negocio'}).click();await page.getByRole('heading',{name:'Acceso comercial'}).waitFor();
- assert.deepEqual(errors,[]);console.log('NEXA browser smoke PASS (mobile, desktop, checkout, reload, delivery, closure, CSV)');
-}finally{await browser?.close();if(server.exitCode===null&&server.signalCode===null){const done=once(server,'exit');server.kill();await done}await rm(dir,{recursive:true,force:true})}
+ assert.deepEqual(errors,[]);
+ const mobile=await browser.newContext({viewport:{width:320,height:720},isMobile:true,hasTouch:true,userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'});
+ const iphone=await mobile.newPage();
+ await iphone.goto(origin);
+ await iphone.getByRole('heading',{name:'Reserva. Paga. Recoge.'}).waitFor();
+ await iphone.getByRole('button',{name:'Instalar NEXA'}).click();
+ await iphone.getByText('En Safari, toca Compartir', {exact:false}).waitFor();
+ assert.equal(await iphone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await iphone.evaluate(()=>navigator.serviceWorker.ready);
+ await iphone.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
+ // Chromium's offline emulation applies to the page, not every worker request.
+ await stopServer();
+ await iphone.reload();
+ await iphone.getByRole('heading',{name:'NEXA sin conexión'}).waitFor();
+ assert.deepEqual(await iphone.evaluate(()=>caches.keys()),[]);
+ assert.equal(await startServer(new URL(origin).port),origin);
+ await iphone.getByRole('link',{name:'Volver a intentar'}).click();
+ await iphone.getByRole('heading',{name:'Reserva. Paga. Recoge.'}).waitFor();
+ await mobile.close();
+ const reconnect=await browser.newContext({serviceWorkers:'block'});
+ const recovering=await reconnect.newPage();
+ let firstHealth=true;
+ await recovering.route('**/api/health',route=>{if(firstHealth){firstHealth=false;return route.abort('failed')}return route.continue()});
+ await recovering.goto(origin);
+ await recovering.getByRole('alert').filter({hasText:/No pudimos conectar/}).waitFor();
+ await recovering.evaluate(()=>window.dispatchEvent(new Event('online')));
+ await recovering.getByRole('heading',{name:'Reserva. Paga. Recoge.'}).waitFor();
+ await reconnect.close();
+ console.log('NEXA browser smoke PASS (mobile, desktop, checkout, reload, delivery, closure, CSV, install guidance, offline, reconnect)');
+}finally{await browser?.close();await stopServer();await rm(dir,{recursive:true,force:true})}
