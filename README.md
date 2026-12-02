@@ -50,3 +50,6 @@ GET /api/business/impact.csv (acceso comercial) entrega un CSV de métricas agre
 
 ## Recuperación de reservas
 El cliente conserva una clave aleatoria de 256 bits por intento en sessionStorage, separada por modo. El servidor registra solamente su hash asociado al pedido en SQLite; repetir la misma solicitud recupera el pedido original sin reservar capacidad o crear QR otra vez. La clave es una capacidad de acceso privada y no debe compartirse. Las solicitudes antiguas sin clave conservan compatibilidad. El historial local permite consultar hasta 20 pedidos de la sesión; no sustituye una cuenta de cliente ni recupera pedidos al cerrar la sesión del navegador.
+
+## Cancelación segura y visualización del QR
+Los clientes pueden cancelar una reserva demo sin pago confirmado utilizando su token de pedido. La operación libera capacidad y es idempotente; pedidos pagados o entregados no se cancelan. No se permite cancelar cobros Pey desde el cliente ni liberar su capacidad sin conciliación. El servidor deja de entregar imágenes QR tras el vencimiento o la confirmación, y la interfaz las oculta cuando se pierde la conexión. No equivale a revocar el QR bancario.

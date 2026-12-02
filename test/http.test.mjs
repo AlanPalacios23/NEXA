@@ -23,12 +23,17 @@ test('flujo HTTP demo: reserva, pago, demanda, entrega y autorización', {timeou
   assert.equal((await req('/api/business','GET',null,'local-demo-only')).status,401);
   const lots=(await req('/api/lots')).data;
   const lot=lots[0];assert.equal(lot.available,80);
+  const cancel=(await req('/api/orders','POST',{lotId:lot.id,qty:1})).data;
+  assert.equal((await req('/api/orders/'+cancel.id+'/cancel','POST',null,'wrong')).status,404);
+  assert.equal((await req('/api/orders/'+cancel.id+'/cancel','POST',null,cancel.token)).data.status,'cancelled');
+  assert.equal((await req('/api/orders/'+cancel.id+'/simulate','POST',null,cancel.token)).data.status,'cancelled');
+  assert.equal((await req('/api/lots')).data[0].available,80);
   const payload={lotId:lot.id,qty:2,requestKey:'a'.repeat(64)};const created=await req('/api/orders','POST',payload);assert.equal(created.status,201);
   const retry=await req('/api/orders','POST',payload);assert.equal(retry.status,200);assert.deepEqual(retry.data,created.data);assert.equal((await req('/api/orders','POST',{...payload,qty:3})).status,409);
   const {id,token}=created.data;
   assert.equal((await req('/api/orders/'+id,'GET',null,'wrong')).status,404);
   const before=await req('/api/orders/'+id,'GET',null,token);assert.equal(before.data.code,undefined);
-  const paid=await req('/api/orders/'+id+'/simulate','POST',null,token);assert.equal(paid.data.status,'paid');assert.match(paid.data.code,/^\d{6}$/);
+  const paid=await req('/api/orders/'+id+'/simulate','POST',null,token);assert.equal(paid.data.status,'paid');assert.match(paid.data.code,/^\d{6}$/);assert.equal((await req('/api/orders/'+id+'/cancel','POST',null,token)).status,409);
   await req('/api/orders/'+id+'/simulate','POST',null,token);
   const business=await req('/api/business','GET',null,merchant);assert.equal(business.data.lots[0].paid,2);assert.equal(business.data.transactions.length,1);
   assert.equal((await req('/api/business/deliver','POST',{id,code:'wrong'},merchant)).status,409);
