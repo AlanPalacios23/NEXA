@@ -47,3 +47,6 @@ La base SQLite recibe una identidad permanente demo/pey al abrirse. Una instanci
 
 ## Reporte agregado de impacto
 GET /api/business/impact.csv (acceso comercial) entrega un CSV de métricas agregadas para el jurado, con origen demo o piloto, sin registros individuales. El dinero se expresa en centavos MXN. La comparación con producción habitual declarada no representa un ahorro causal comprobado. No sustituye una validación de campo.
+
+## Recuperación de reservas
+El cliente conserva una clave aleatoria de 256 bits por intento en sessionStorage, separada por modo. El servidor registra solamente su hash asociado al pedido en SQLite; repetir la misma solicitud recupera el pedido original sin reservar capacidad o crear QR otra vez. La clave es una capacidad de acceso privada y no debe compartirse. Las solicitudes antiguas sin clave conservan compatibilidad. El historial local permite consultar hasta 20 pedidos de la sesión; no sustituye una cuenta de cliente ni recupera pedidos al cerrar la sesión del navegador.
