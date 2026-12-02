@@ -8,8 +8,8 @@ import {once} from 'node:events';
 
 test('flujo HTTP demo: reserva, pago, demanda, entrega y autorización', {timeout:15000}, async t=>{
   const dir=await mkdtemp(join(tmpdir(),'nexa-test-'));
-  const merchant='test-only-token-32-characters-long';
-  const child=spawn(process.execPath,['src/server.mjs'],{env:{...process.env,PAYMENT_MODE:'demo',PORT:'0',HOST:'127.0.0.1',MERCHANT_TOKEN:merchant,DB_PATH:join(dir,'test.sqlite')},stdio:['ignore','pipe','pipe']});
+  const credential='test-only-token-32-characters-long';
+  const child=spawn(process.execPath,['src/server.mjs'],{env:{...process.env,PAYMENT_MODE:'demo',PORT:'0',HOST:'127.0.0.1',MERCHANT_TOKEN:credential,DB_PATH:join(dir,'test.sqlite')},stdio:['ignore','pipe','pipe']});
   t.after(async()=>{if(child.exitCode===null&&child.signalCode===null){const done=once(child,'exit');child.kill();await done}await rm(dir,{recursive:true,force:true})});
   const origin=await new Promise((resolve,reject)=>{let output='';const timer=setTimeout(()=>reject(Error('Server startup timeout')),5000);child.stdout.on('data',c=>{output+=c;const match=output.match(/http:\/\/127\.0\.0\.1:(\d+)/);if(match){clearTimeout(timer);resolve(match[0])}});child.on('error',e=>{clearTimeout(timer);reject(e)});child.on('exit',code=>{clearTimeout(timer);reject(Error('Server exited '+code))})});
   async function req(path,method='GET',body,token){const r=await fetch(origin+path,{method,headers:{...(body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})});return {status:r.status,data:await r.json()}}
@@ -21,6 +21,9 @@ test('flujo HTTP demo: reserva, pago, demanda, entrega y autorización', {timeou
   assert.equal((await req('/api/business')).status,401);
   assert.equal((await fetch(origin+'/api/business/impact.csv')).status,401);
   assert.equal((await req('/api/business','GET',null,'local-demo-only')).status,401);
+  assert.equal((await req('/api/business','GET',null,credential)).status,401);
+  assert.equal((await req('/api/business/login','POST',{credential:'wrong'})).status,401);
+  const login=await req('/api/business/login','POST',{credential});assert.equal(login.status,200);const merchant=login.data.token;assert.match(merchant,/^[a-f0-9]{64}$/);
   const lots=(await req('/api/lots')).data;
   const lot=lots[0];assert.equal(lot.available,80);
   const cancel=(await req('/api/orders','POST',{lotId:lot.id,qty:1})).data;
@@ -41,5 +44,6 @@ test('flujo HTTP demo: reserva, pago, demanda, entrega y autorización', {timeou
   assert.equal((await req('/api/orders/'+id,'GET',null,token)).data.status,'delivered');
   assert.equal((await req('/api/business/close-lot','POST',{id:lot.id,produced:10,walkin:4,waste:2},merchant)).status,201);
   const csv=await fetch(origin+'/api/business/impact.csv',{headers:{Authorization:'Bearer '+merchant}});assert.equal(csv.status,200);assert.match(csv.headers.get('content-type'),/text\/csv/);const report=await csv.text();assert.match(report,/origen,demostracion_simulada/);assert.match(report,/piezas_vendidas,6/);assert.match(report,/piezas_merma,2/);
+  assert.equal((await req('/api/business/logout','POST',null,merchant)).status,200);assert.equal((await req('/api/business','GET',null,merchant)).status,401);
 });
 test('modo Pey bloqueado antes de iniciar', {timeout:5000}, async()=>{const child=spawn(process.execPath,['src/server.mjs'],{env:{PATH:process.env.PATH,PAYMENT_MODE:'pey',MERCHANT_TOKEN:'test-only-token-32-characters-long'},stdio:['ignore','ignore','pipe']});let err='';child.stderr.on('data',c=>err+=c);const [code]=await once(child,'exit');assert.notEqual(code,0);assert.match(err,/Cobros reales bloqueados/)});

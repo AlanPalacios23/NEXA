@@ -56,3 +56,6 @@ Los clientes pueden cancelar una reserva demo sin pago confirmado utilizando su 
 
 ## Pulido UX
 Total de compra visible antes de reservar (estimación visual; el servidor calcula el importe definitivo), recorrido de tres pasos, código de recogida destacado y accesos directos a secciones del panel comercial. Si falla una consulta del estado de pago se oculta el QR y se exige recuperar la conexión; al vencer se oculta localmente aunque el servidor no responda. Prueba Chromium comprueba total y navegación.
+
+## Sesiones comerciales
+POST /api/business/login intercambia la credencial configurada por una sesión aleatoria de ocho horas. Las rutas comerciales requieren el token de sesión, nunca la credencial maestra. POST /api/business/logout revoca la sesión. Los hashes de sesión viven en memoria y se descartan al reiniciar PM2; no se persisten en el navegador. Límite global de diez intentos inválidos por minuto y 32 sesiones simultáneas; usar protección de tráfico en el proxy. Sigue siendo una cuenta comercial única, no un sistema multiusuario.
