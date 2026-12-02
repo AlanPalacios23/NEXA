@@ -29,3 +29,9 @@ Cierra un lote desde Negocio después de resolver reservas y entregar pedidos pa
 
 ## PWA y eventos de pago tempranos
 Manifest, icono SVG y service worker network-only con pantalla sin conexión. La instalación depende de navegador/HTTPS y aún debe verificarse en Android e iOS; no se cachean respuestas de API. Si un webhook Pey válido llega antes de asociar el QR, se conserva únicamente su referencia de pedido, QR y fecha, y se concilia atómicamente cuando coinciden pedido y QR. No se recuperan automáticamente cobros de creación incierta sin QR conocido. Los cobros reales siguen bloqueados. Contrato de webhook: https://docs.pey.mx/docs/webhooks/codi/qr/ .
+
+## Conciliación consultiva Pey (no habilitada en servidor)
+`src/pey-reconcile.mjs` consulta GET /transaction/codi/qr/:id mediante Bearer, recorre páginas, valida estados, moneda e importes, y aplica únicamente transacciones pagadas al QR local. Usa el mismo control de duplicados. No autoriza liberar reservas por ausencia de pagos ni recuperar QR desconocidos. Se prueba con respuestas simuladas, sin credenciales ni movimientos bancarios. Referencia: https://docs.pey.mx/docs/api/get-co-di-qr-transactions/ .
+
+## Preparación de despliegue
+`ecosystem.config.cjs` para PM2, un proceso y SQLite local. Antes de publicar, configurar token comercial aleatorio de 32+ caracteres en .env, conservar PAYMENT_MODE=demo, proteger acceso con proxy/HTTPS, aplicar límites en proxy y respaldar data mediante un respaldo coherente de SQLite. Ejecutar npm test y `pm2 start ecosystem.config.cjs`; verificar /api/health localmente. No publicar el token ni habilitar cobros reales. No se ha desplegado aún.
