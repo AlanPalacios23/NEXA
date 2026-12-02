@@ -19,6 +19,7 @@ test('flujo HTTP demo: reserva, pago, demanda, entrega y autorización', {timeou
   const manifest=await fetch(origin+'/manifest.webmanifest');assert.equal(manifest.status,200);assert.equal((await manifest.json()).display,'standalone');
   const sw=await fetch(origin+'/sw.js');assert.equal(sw.status,200);assert.equal(sw.headers.get('cache-control'),'no-store');
   assert.equal((await req('/api/business')).status,401);
+  assert.equal((await fetch(origin+'/api/business/impact.csv')).status,401);
   assert.equal((await req('/api/business','GET',null,'local-demo-only')).status,401);
   const lots=(await req('/api/lots')).data;
   const lot=lots[0];assert.equal(lot.available,80);
@@ -32,5 +33,7 @@ test('flujo HTTP demo: reserva, pago, demanda, entrega y autorización', {timeou
   assert.equal((await req('/api/business/deliver','POST',{id,code:'wrong'},merchant)).status,409);
   assert.equal((await req('/api/business/deliver','POST',{id,code:paid.data.code},merchant)).status,200);
   assert.equal((await req('/api/orders/'+id,'GET',null,token)).data.status,'delivered');
+  assert.equal((await req('/api/business/close-lot','POST',{id:lot.id,produced:10,walkin:4,waste:2},merchant)).status,201);
+  const csv=await fetch(origin+'/api/business/impact.csv',{headers:{Authorization:'Bearer '+merchant}});assert.equal(csv.status,200);assert.match(csv.headers.get('content-type'),/text\/csv/);const report=await csv.text();assert.match(report,/origen,demostracion_simulada/);assert.match(report,/piezas_vendidas,6/);assert.match(report,/piezas_merma,2/);
 });
 test('modo Pey bloqueado antes de iniciar', {timeout:5000}, async()=>{const child=spawn(process.execPath,['src/server.mjs'],{env:{PATH:process.env.PATH,PAYMENT_MODE:'pey',MERCHANT_TOKEN:'test-only-token-32-characters-long'},stdio:['ignore','ignore','pipe']});let err='';child.stderr.on('data',c=>err+=c);const [code]=await once(child,'exit');assert.notEqual(code,0);assert.match(err,/Cobros reales bloqueados/)});
