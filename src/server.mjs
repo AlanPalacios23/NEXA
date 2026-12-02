@@ -7,6 +7,7 @@ const {mode,host,merchant,pilot,dbPath}=paymentConfig(process.env);
 mkdirSync('data',{recursive:true});const core=createCore(dbPath,{pilotOnly:mode==='pey',storageMode:mode});
 if(mode==='demo'&&!core.lots().length)core.addLot({name:'Conchas artesanales',price:2500,cost:1000,capacity:80,usual:100,pickup:'Mañana · 16:00'});
 if(mode==='pey'&&!core.lots().length)core.addLot({name:'Prueba CoDi NEXA · $0.01 MXN',price:1,cost:0,capacity:1,usual:1,pickup:'Piloto autorizado'});
+const interrupted=core.recoverInterrupted();if(interrupted.demo||interrupted.pey)console.warn('NEXA: reservas interrumpidas marcadas para revisión',interrupted);
 const sessions=createMerchantSessions(merchant);
 const html=readFileSync(new URL('../public/index.html',import.meta.url));
 // Global bounded rate window; intentionally not keyed on spoofable forwarding headers.

@@ -38,7 +38,7 @@ test('flujo HTTP demo: reserva, pago, demanda, entrega y autorización', {timeou
   const before=await req('/api/orders/'+id,'GET',null,token);assert.equal(before.data.code,undefined);
   const paid=await req('/api/orders/'+id+'/simulate','POST',null,token);assert.equal(paid.data.status,'paid');assert.match(paid.data.code,/^\d{6}$/);assert.equal((await req('/api/orders/'+id+'/cancel','POST',null,token)).status,409);
   await req('/api/orders/'+id+'/simulate','POST',null,token);
-  const business=await req('/api/business','GET',null,merchant);assert.equal(business.data.lots[0].paid,2);assert.equal(business.data.transactions.length,1);
+  const business=await req('/api/business','GET',null,merchant);assert.equal(business.data.lots[0].paid,2);assert.equal(business.data.transactions.length,1);assert.equal(business.data.orders.find(o=>o.id===id).product,'Conchas artesanales');assert.equal(business.data.orders.find(o=>o.id===id).qr_id,'demo-'+id);assert.ok(!('token' in business.data.orders.find(o=>o.id===id)));
   assert.equal((await req('/api/business/deliver','POST',{id,code:'wrong'},merchant)).status,409);
   assert.equal((await req('/api/business/deliver','POST',{id,code:paid.data.code},merchant)).status,200);
   assert.equal((await req('/api/orders/'+id,'GET',null,token)).data.status,'delivered');

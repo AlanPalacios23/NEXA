@@ -62,3 +62,6 @@ POST /api/business/login intercambia la credencial configurada por una sesión a
 
 ## Publicación demo controlada
 Consultar `docs/deploy-demo.md`. `npm run preflight:demo` valida modo, host, puerto, aislamiento, ausencia de credenciales Pey y permisos del archivo .env. `npm run backup:demo` genera un respaldo consistente con VACUUM INTO y quick_check; mantenerlo local, cifrado y fuera de GitHub. El procedimiento no activa el piloto bancario ni cambia servicios existentes.
+
+## Recuperación de arranque y conciliación comercial
+Al iniciar un único proceso NEXA, las reservas que quedaron en creación pasan a revisión. No se reenvía POST a Pey ni se libera capacidad de cobros bancarios inciertos. La demo expira normalmente. El panel comercial muestra el producto y permite conciliar el QR conocido desde cada pedido, sin mostrar tokens de cliente. Los movimientos no aceptados se cuentan por separado. QR desconocido sigue requiriendo revisión externa.
