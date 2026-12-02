@@ -44,3 +44,6 @@ JavaScript separado en public/app.js, CSP sin scripts inline, estados de pedido 
 
 ## Separación persistente de modos
 La base SQLite recibe una identidad permanente demo/pey al abrirse. Una instancia no puede abrir una base marcada para otro modo ni una base previa con pedidos/transacciones incompatibles. La migración es aditiva; respaldar antes de actualizar. CI verifica sintaxis de JavaScript público y entrega de los recursos PWA por HTTP.
+
+## Reporte agregado de impacto
+GET /api/business/impact.csv (acceso comercial) entrega un CSV de métricas agregadas para el jurado, con origen demo o piloto, sin registros individuales. El dinero se expresa en centavos MXN. La comparación con producción habitual declarada no representa un ahorro causal comprobado. No sustituye una validación de campo.
