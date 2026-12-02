@@ -23,3 +23,6 @@ Abrir http://127.0.0.1:18300. Reservar conchas, simular el cobro (sin dinero), c
 Validar API y webhook con credenciales autorizadas, reconciliar transacciones tardías y duplicadas, prueba de $0.01 autorizada, PWA instalable, HTTPS, despliegue PM2, piloto de comercio y evidencia de impacto. SQLite y JavaScript se conservan para minimizar cambios durante el concurso; no es producción ni sistema multicomercio. El motor actual es una heurística (pagados + 15% con límite de capacidad), no IA entrenada. El prototipo anterior permanece en design/. No se han realizado movimientos reales.
 
 Documentación de referencia: https://docs.pey.mx/ y https://portal.pey.mx/. Nunca compartir credenciales por chat o GitHub.
+
+## Evidencia e inteligencia comercial
+Cierra un lote desde Negocio después de resolver reservas y entregar pedidos pagados. Registra producción real, ventas sin reserva y merma real; los pedidos entregados se suman a las ventas. El cierre es definitivo, impide nuevas reservas y conserva observaciones. La recomendación para nuevos lotes del mismo nombre utiliza hasta siete observaciones de ventas sin reserva, o la heurística inicial si no existe historial. La comparación con producción habitual declarada es descriptiva, no causal. El modo demo solo genera evidencia simulada; registrar evidencia de un piloto real por separado.
