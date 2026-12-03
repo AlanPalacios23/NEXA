@@ -1,9 +1,25 @@
 #!/usr/bin/env bash
-# Integration fixture: real Git, Node, HTTP and SQLite; controlled PM2 adapter.
+# Integration fixture: real Git, Node, HTTP and SQLite. Runs with PM2 or an adapter.
 set -Eeuo pipefail
 repo=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
+mode=${1:---adapter}
+case "$mode" in
+  --adapter) ;;
+  --real-pm2) command -v pm2 >/dev/null || { echo 'Se necesita PM2 instalado.' >&2; exit 1; };;
+  *) echo 'Uso: bash e2e/kali-deploy.sh [--adapter|--real-pm2]' >&2; exit 1;;
+esac
 work=$(mktemp -d)
+pm2_home="$work/test-home/nexa-hackaton/pm2"
 cleanup(){
+  local result=$?
+  if (( result != 0 )); then
+    for log in "$work/"*.log "$pm2_home/logs/"*.log; do
+      if [[ -f "$log" ]]; then printf '\n--- %s ---\n' "${log##*/}" >&2; tail -40 "$log" >&2; fi
+    done
+  fi
+  if [[ "$mode" == --real-pm2 && -s "$pm2_home/pm2.pid" ]]; then
+    PM2_HOME="$pm2_home" pm2 kill >/dev/null 2>&1 || true
+  fi
   if [[ -f "$work/test-home/nexa-hackaton/pm2/fixture.pid" ]]; then
     kill "$(cat "$work/test-home/nexa-hackaton/pm2/fixture.pid")" 2>/dev/null || true
   fi
@@ -25,8 +41,12 @@ commit() {
 }
 first=$(commit 0.2.0-test-a)
 second=$(commit 0.2.0-test-b)
+# Simulate a release that starts but reports the wrong running commit.
+sed -i "s/NEXA_RELEASE_SHA:process.env.NEXA_RELEASE_SHA/NEXA_RELEASE_SHA:'0000000000000000000000000000000000000000'/" "$work/remote/ecosystem.config.cjs"
+grep -q '0000000000000000000000000000000000000000' "$work/remote/ecosystem.config.cjs"
 broken=$(commit 0.2.0-test-fail)
-cat > "$work/bin/pm2" <<'PM2'
+if [[ "$mode" == --adapter ]]; then
+cat > "$work/bin/pm2"  <<'PM2'
 #!/usr/bin/env bash
 set -Eeuo pipefail
 case "$1" in
@@ -52,6 +72,7 @@ case "$1" in
 esac
 PM2
 chmod +x "$work/bin/pm2"
+fi
 export PATH="$work/bin:$PATH" HOME="$work/test-home"
 export npm_config_cache="$work/cache"
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_VALUE_0=https://github.com/AlanPalacios23/NEXA.git
@@ -92,10 +113,30 @@ assert.equal(res.status,200);
 assert.equal((await res.json()).status,'paid');
 JS
 
+if [[ "$mode" == --real-pm2 ]]; then
+  test_pid(){
+    PM2_HOME="$pm2_home" pm2 jlist | node -e '
+      let input="";process.stdin.on("data",c=>input+=c);process.stdin.on("end",()=>{
+        const app=JSON.parse(input).find(row=>row.name==="nexa-hackaton"&&row.pm2_env.status==="online");
+        if(!app||!Number.isSafeInteger(app.pid)||app.pid<=1)process.exit(1);
+        console.log(app.pid);
+      })'
+  }
+  before=$(test_pid)
+  kill -TERM "$before"
+  recovered=0
+  for i in {1..15}; do
+    after=$(test_pid 2>/dev/null) || after=''
+    if [[ -n "$after" && "$after" != "$before" ]] && deploy --status >/dev/null 2>&1; then recovered=1; break; fi
+    sleep 1
+  done
+  [[ "$recovered" == 1 ]] || { echo 'PM2 no recuperó NEXA tras terminar el proceso de prueba.' >&2; exit 1; }
+  echo 'PM2 real: reinicio automático verificado.'
+fi
 find "$HOME/nexa-hackaton/shared/backups" -name '*.sqlite' | grep .
 if deploy --apply "$broken" >"$work/broken.log" 2>&1; then echo 'Debió rechazar el SHA no sano.' >&2; exit 1; fi
 grep -q 'Reversión automática correcta' "$work/broken.log"
 deploy --status | grep "SHA_ACTIVO=$second"
 deploy --rollback >"$work/rollback.log" 2>&1
 deploy --status | grep "SHA_ACTIVO=$first"
-echo 'NEXA Kali deployment PASS: plan, puerto ocupado, instalación, actualización, respaldo y reversión.'
+printf 'NEXA Kali deployment PASS (%s): plan, puerto ocupado, instalación, actualización, respaldo y reversión.\n' "$mode"

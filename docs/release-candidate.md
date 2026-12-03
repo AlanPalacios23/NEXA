@@ -1,4 +1,4 @@
-# NEXA v0.2.0-rc.5 — Criterios de aceptación
+# NEXA v0.2.0-rc.6 — Criterios de aceptación
 
 ## Revisión técnica
 - Node 22 y 24: todas las pruebas unitarias y HTTP pasan.
@@ -12,7 +12,7 @@
 
 - Dos sesiones de ensayo independientes recorren compra, pago simulado, PIN, cierre y CSV. Reiniciar un ensayo no borra otra sesión ni la demo persistente.
 
-- Instalador Kali con PM2 dedicado, respaldo, comprobación de SHA activo y reversión. El ensayo automatizado usa un adaptador PM2 de prueba.
+- Instalador Kali con PM2 dedicado, respaldo, comprobación de SHA activo y reversión. CI prueba el instalador con adaptador y con PM2 real en Linux, incluido reinicio automático y rechazo de un SHA incorrecto.
 
 - El navegador pierde respuestas ya procesadas de reserva, pago simulado, entrega, cierre y publicación: el flujo se recupera sin duplicar registros.
 

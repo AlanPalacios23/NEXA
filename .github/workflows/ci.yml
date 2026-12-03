@@ -44,3 +44,14 @@ jobs:
           node-version: 24
       - run: bash -n scripts/kali-deploy-demo.sh && bash -n e2e/kali-deploy.sh
       - run: bash e2e/kali-deploy.sh
+
+  kali-pm2-real:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --prefix "$RUNNER_TEMP/nexa-tools" --no-package-lock --ignore-scripts pm2@6.0.13
+      - run: PATH="$RUNNER_TEMP/nexa-tools/node_modules/.bin:$PATH" bash e2e/kali-deploy.sh --real-pm2

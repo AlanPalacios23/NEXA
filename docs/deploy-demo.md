@@ -37,4 +37,4 @@ PM2_HOME="$HOME/nexa-hackaton/pm2" pm2 logs nexa-hackaton --lines 40 --nostream
 
 La reversión de código no restaura la base automáticamente. Si necesitas restaurarla, primero detén solo NEXA en su PM2 dedicado, conserva la base actual junto a sus archivos WAL/SHM y restaura una copia verificada. No reutilices los WAL/SHM de otra base. Los respaldos son locales y privados: conserva también una copia cifrada fuera del servidor. No uses esta guía en el entorno de Pey.
 
-El ensayo automatizado verifica instalación, actualización, respaldo, conflicto de puerto y reversión con Git, Node, HTTP y SQLite reales y un adaptador PM2 de prueba. Falta verificar PM2 y HTTPS en el Kali de destino.
+CI verifica instalación, actualización, respaldo, conflicto de puerto y reversión. Incluye una prueba con PM2 real en Linux y recuperación automática del proceso NEXA. Aún debes verificar tu instancia y el acceso HTTPS en el Kali de destino.
