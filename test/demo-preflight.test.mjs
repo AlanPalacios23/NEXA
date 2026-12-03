@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {validateDemoDeployment} from '../scripts/demo-preflight.mjs';
+const config={PAYMENT_MODE:'demo',PUBLIC_DEMO:'1',HOST:'127.0.0.1',PORT:'18300',MERCHANT_TOKEN:'test-only-demo-credential-32-characters'};
+test('preflight acepta únicamente la configuración pública demo aislada',()=>{assert.deepEqual(validateDemoDeployment(config),{mode:'demo',host:'127.0.0.1',port:18300,realPaymentsEnabled:false});for(const invalid of [{PAYMENT_MODE:'pey'},{PUBLIC_DEMO:'0'},{HOST:'0.0.0.0'},{PORT:'9999'},{DB_PATH:'data/pey-pilot.sqlite'},{PEY_API_KEY:'test'},{MERCHANT_TOKEN:'local-demo-only'}])assert.throws(()=>validateDemoDeployment({...config,...invalid}))});
